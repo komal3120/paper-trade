@@ -1,0 +1,26 @@
+:root { color-scheme: light dark; --line: light-dark(#d5dbe3, #2c3645); --accent: light-dark(#2446b8, #8ea8ff); --up: light-dark(#08774a, #3fcf8e); --down: light-dark(#c22f3d, #ff7b86); font: 14px/1.5 "IBM Plex Sans", system-ui, sans-serif; }
+body { margin: 0; }
+header, .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+header { padding: 10px 16px; border-bottom: 2px solid var(--accent); gap: 20px; }
+h1 { font-size: 18px; margin: 0; } h2 { font-size: 15px; }
+header strong { margin-left: auto; }
+main { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 24px; padding: 16px; }
+section { overflow-x: auto; }
+aside { border-left: 1px solid var(--line); padding-left: 16px; }
+form label { display: grid; margin-bottom: 8px; }
+button, input, select { font: inherit; padding: 4px 10px; }
+[aria-current="true"], [aria-pressed="true"], .primary { outline: 2px solid var(--accent); }
+.row { display: grid; grid-template-columns: 1.4fr repeat(3, 1fr) 80px; gap: 8px; min-width: 520px; padding: 6px 0; border-bottom: 1px solid var(--line); align-items: center; }
+.row.wide { grid-template-columns: 1.4fr .5fr repeat(3, 1fr) 1.6fr; min-width: 720px; }
+.clickable { cursor: pointer; }
+.head { font-weight: 600; }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+.link { border: 0; background: none; color: var(--accent); text-align: left; cursor: pointer; padding: 0; }
+.actions { display: flex; gap: 4px; justify-content: end; }
+.up { color: var(--up); } .down { color: var(--down); }
+.flash-up { animation: up .4s; } .flash-down { animation: down .4s; }
+@keyframes up { from { background: color-mix(in srgb, var(--up) 35%, transparent); } }
+@keyframes down { from { background: color-mix(in srgb, var(--down) 35%, transparent); } }
+.toasts { position: fixed; right: 16px; bottom: 16px; display: grid; gap: 8px; }
+.toasts div { background: Canvas; border: 2px solid var(--accent); padding: 10px 14px; }
+@media (max-width: 800px) { main { grid-template-columns: minmax(0, 1fr); } aside { border: 0; padding: 0; } }
