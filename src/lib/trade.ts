@@ -1,5 +1,5 @@
 // Pure trading rules: no React, no storage, money in integer paise.
-import type { Sym } from "../market/feed";
+import type { Sym } from "../market/symbols";
 import type { Alert, Order, State } from "../state/types";
 
 /** Returns the new state, or an error message if the order is not allowed. */

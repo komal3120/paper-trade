@@ -1,17 +1,11 @@
 import { useSyncExternalStore } from "react";
 import type { State } from "./types";
+import { isState } from "../lib/validate";
 
 const KEY = "paper-trade:v1";
 export const uid = () => crypto.randomUUID();
 const initial = (): State => ({ wallet: 10_00_000 * 100, holdings: {}, orders: [], alerts: [],
   lists: [{ id: uid(), name: "My watchlist", symbols: ["RELIANCE", "TCS", "INFY"] }] });
-
-/** Guards against corrupted or hand-edited storage. */
-function isState(v: any): v is State {
-  return !!v && Number.isSafeInteger(v.wallet) && v.wallet >= 0 && !!v.holdings &&
-    [v.orders, v.alerts, v.lists].every(Array.isArray) &&
-    Object.values<any>(v.holdings).every((h) => Number.isSafeInteger(h?.qty) && h.qty > 0 && Number.isSafeInteger(h.cost));
-}
 
 export let saveFailed = false;
 function load(fallback: State): State {
@@ -43,4 +37,8 @@ export function update(change: (s: State) => State) {
 window.addEventListener("storage", (e) => { if (e.key === KEY) { state = load(state); emit(); } });
 export const subscribeStore = (f: () => void) => { subs.add(f); return () => void subs.delete(f); };
 export const getState = () => state;
+/** Clears saved data. Used by the error screen as a way out of a bad state. */
+export function resetData() {
+  try { localStorage.removeItem(KEY); } catch { /* storage unavailable: nothing to clear */ }
+}
 export const useStore = <T,>(select: (s: State) => T) => useSyncExternalStore(subscribeStore, () => select(state));

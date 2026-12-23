@@ -1,22 +1,27 @@
 import { useSyncExternalStore } from "react";
+import { BASE, SYMBOLS, type Sym } from "./symbols";
 
-const BASE = { RELIANCE: 2950, TCS: 4100, INFY: 1850, HDFCBANK: 1700, ICICIBANK: 1250,
-  SBIN: 820, ITC: 470, LT: 3600, BHARTIARTL: 1600, AXISBANK: 1150 };
-export type Sym = keyof typeof BASE;
-export const SYMBOLS = Object.keys(BASE) as Sym[];
+export { SYMBOLS, type Sym } from "./symbols";
 export interface Quote { ltp: number; open: number; dir: -1 | 0 | 1; seq: number }
 
 const quotes = Object.fromEntries(SYMBOLS.map((s) =>
   [s, { ltp: BASE[s] * 100, open: BASE[s] * 100, dir: 0, seq: 0 }])) as Record<Sym, Quote>;
 type Listener = (s: Sym, prev: number, next: number) => void;
 const listeners = new Set<Listener>();
+const bySymbol = new Map(SYMBOLS.map((s) => [s, new Set<() => void>()]));
 
 export const getQuote = (s: Sym) => quotes[s];
-const bySymbol = new Map(SYMBOLS.map((s) => [s, new Set<() => void>()]));
+/** Called on every tick of any symbol, with the previous and new price. */
 export function subscribe(fn: Listener) {
   listeners.add(fn);
   return () => void listeners.delete(fn);
 }
+// Subscribe functions are created once, so React never has to resubscribe on re-render.
+const subscribeAll = (cb: () => void) => subscribe(() => cb());
+const subscribeSymbol = Object.fromEntries(SYMBOLS.map((s) => [s, (cb: () => void) => {
+  bySymbol.get(s)!.add(cb);
+  return () => void bySymbol.get(s)!.delete(cb);
+}])) as Record<Sym, (cb: () => void) => () => void>;
 
 function tick(s: Sym) {
   const q = quotes[s];
@@ -42,13 +47,13 @@ setTickRate(DEFAULT_RATE);
 // Browsers throttle hidden tabs; refresh everything on return.
 document.addEventListener("visibilitychange", () => { if (!document.hidden) SYMBOLS.forEach(tick); });
 
-/** Re-renders only when the selected primitive changes. */
-export function useFeed<T>(select: () => T): T {
-  return useSyncExternalStore((cb) => subscribe(cb), select);
+/**
+ * Re-renders only when the selected primitive changes. Pass a symbol to listen to that
+ * symbol's ticks only; without one it listens to every tick (for portfolio totals).
+ */
+export function useFeed<T>(select: () => T, symbol?: Sym): T {
+  return useSyncExternalStore(symbol ? subscribeSymbol[symbol] : subscribeAll, select);
 }
 export function useQuote(symbol: Sym): Quote {
-  return useSyncExternalStore(
-    (cb) => { bySymbol.get(symbol)!.add(cb); return () => void bySymbol.get(symbol)!.delete(cb); },
-    () => quotes[symbol],
-  );
+  return useSyncExternalStore(subscribeSymbol[symbol], () => quotes[symbol]);
 }

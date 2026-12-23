@@ -1,4 +1,4 @@
-import type { Sym } from "../market/feed";
+import type { Sym } from "../market/symbols";
 
 export interface Order { id: string; symbol: Sym; side: "BUY" | "SELL"; qty: number; price: number; at: number }
 export interface Holding { qty: number; cost: number } // cost = total invested, paise
