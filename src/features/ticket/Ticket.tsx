@@ -1,11 +1,27 @@
 import { useRef, useState } from "react";
+import { CircleCheck } from "lucide-react";
 import { SYMBOLS, useQuote, type Sym } from "../../market/feed";
 import { inr } from "../../lib/money";
 import { placeOrder } from "../../state/orders";
 import { useStore } from "../../state/store";
 import type { Order } from "../../state/types";
+import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Separator } from "@/components/ui/separator";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
-export function Ticket({ initial }: { initial: Sym }) {
+const Line = ({ label, children, strong, testId }: { label: string; children: React.ReactNode; strong?: boolean; testId?: string }) => (
+  <div className="flex items-center justify-between text-sm">
+    <span className="text-muted-foreground">{label}</span>
+    <span className={cn("tabular-nums", strong && "text-base font-semibold")} data-testid={testId}>{children}</span>
+  </div>
+);
+
+export function Ticket({ initial, focus = false }: { initial: Sym; focus?: boolean }) {
   const [symbol, setSymbol] = useState(initial);
   const [side, setSide] = useState<Order["side"]>("BUY");
   const [qty, setQty] = useState("");
@@ -21,14 +37,22 @@ export function Ticket({ initial }: { initial: Sym }) {
     : !n ? "Enter a whole quantity from 1 to 99,99,999."
     : side === "BUY" && n * ltp > wallet ? "Order value is above your balance."
     : side === "SELL" && n > held ? `You hold only ${held} ${symbol}.` : "";
+  const buy = side === "BUY";
 
   if (done) return (
-    <aside aria-live="polite">
-      <h2>Order placed</h2>
-      <p>{done.side === "BUY" ? "Bought" : "Sold"} {done.qty} {done.symbol} at {inr(done.price)}</p>
-      <p>Total {inr(done.price * done.qty)}</p>
-      <button onClick={() => { lock.current = false; setDone(null); setQty(""); }}>Place another order</button>
-    </aside>
+    <aside className="lg:sticky lg:top-24" aria-live="polite"><Card>
+      <CardContent className="flex flex-col items-center gap-3 pt-2 text-center">
+        <CircleCheck className="size-10 text-up" />
+        <div>
+          <h2 className="text-lg font-semibold">Order placed</h2>
+          <p className="text-sm text-muted-foreground">{done.side === "BUY" ? "Bought" : "Sold"} {done.qty} {done.symbol} at {inr(done.price)}</p>
+        </div>
+        <div className="w-full rounded-lg bg-muted px-4 py-3"><Line label="Total" strong testId="done-total">{inr(done.price * done.qty)}</Line></div>
+      </CardContent>
+      <CardFooter>
+        <Button className="w-full" variant="outline" onClick={() => { lock.current = false; setDone(null); setQty(""); }}>Place another order</Button>
+      </CardFooter>
+    </Card></aside>
   );
 
   const submit = (e: React.FormEvent) => {
@@ -41,26 +65,44 @@ export function Ticket({ initial }: { initial: Sym }) {
   };
 
   return (
-    <aside>
-      <h2>Order ticket</h2>
-      <form onSubmit={submit} noValidate>
-        <label>Stock
-          <select value={symbol} onChange={(e) => { setSymbol(e.target.value as Sym); setError(""); }}>
-            {SYMBOLS.map((s) => <option key={s}>{s}</option>)}
-          </select>
-        </label>
-        <div className="bar">
-          {(["BUY", "SELL"] as const).map((s) => <button type="button" key={s} aria-pressed={side === s} onClick={() => { setSide(s); setError(""); }}>{s === "BUY" ? "Buy" : "Sell"}</button>)}
-        </div>
-        <label>Quantity
-          <input inputMode="numeric" value={qty} onChange={(e) => { setQty(e.target.value); setError(""); }} />
-        </label>
-        <p>LTP <b>{inr(ltp)}</b></p>
-        <p>Order value <b>{inr(n * ltp)}</b></p>
-        <p>You hold {held}</p>
-        <p className="down" role="alert">{problem || error}</p>
-        <button className="primary" disabled={!!problem}>{side === "BUY" ? "Buy" : "Sell"} {symbol}</button>
+    <aside className="lg:sticky lg:top-24"><Card>
+      <CardHeader>
+        <CardTitle>Order ticket</CardTitle>
+        <CardDescription>Market order, filled at the live price.</CardDescription>
+      </CardHeader>
+      <form onSubmit={submit} noValidate className="flex flex-col gap-6">
+        <CardContent className="space-y-4">
+          <ToggleGroup type="single" variant="outline" className="w-full" value={side} aria-label="Side"
+            onValueChange={(v) => { if (v) { setSide(v as Order["side"]); setError(""); } }}>
+            <ToggleGroupItem value="BUY" className="flex-1 data-[state=on]:bg-up-solid data-[state=on]:text-white">Buy</ToggleGroupItem>
+            <ToggleGroupItem value="SELL" className="flex-1 data-[state=on]:bg-down-solid data-[state=on]:text-white">Sell</ToggleGroupItem>
+          </ToggleGroup>
+          <div className="grid gap-1.5">
+            <Label htmlFor="ticket-stock">Stock</Label>
+            <Select value={symbol} onValueChange={(v) => { setSymbol(v as Sym); setError(""); }}>
+              <SelectTrigger id="ticket-stock" className="w-full"><SelectValue /></SelectTrigger>
+              <SelectContent>{SYMBOLS.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent>
+            </Select>
+          </div>
+          <div className="grid gap-1.5">
+            <Label htmlFor="ticket-qty">Quantity</Label>
+            <Input id="ticket-qty" inputMode="numeric" placeholder="0" value={qty} autoFocus={focus} aria-invalid={!!(problem || error)}
+              onChange={(e) => { setQty(e.target.value); setError(""); }} />
+          </div>
+          <div className="space-y-2 rounded-lg bg-muted/60 px-3 py-3">
+            <Line label="LTP" testId="ticket-ltp">{inr(ltp)}</Line>
+            <Line label="You hold" testId="ticket-held">{held}</Line>
+            <Separator />
+            <Line label="Order value" strong testId="ticket-value">{inr(n * ltp)}</Line>
+          </div>
+          <p className="min-h-5 text-sm text-destructive" role="alert">{problem || error}</p>
+        </CardContent>
+        <CardFooter>
+          <Button size="lg" disabled={!!problem} className={cn("w-full text-white", buy ? "bg-up-solid hover:bg-up-solid/90" : "bg-down-solid hover:bg-down-solid/90")}>
+            {buy ? "Buy" : "Sell"} {symbol}
+          </Button>
+        </CardFooter>
       </form>
-    </aside>
+    </Card></aside>
   );
 }
