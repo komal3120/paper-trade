@@ -1,11 +1,19 @@
 import { useState } from "react";
+import { ArrowDown, ArrowUp, BellPlus, BellRing, Trash2 } from "lucide-react";
 import { getQuote, SYMBOLS, useQuote, type Sym } from "../../market/feed";
 import { inr, parsePaise } from "../../lib/money";
 import { uid, update, useStore } from "../../state/store";
 import type { Alert } from "../../state/types";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Separator } from "@/components/ui/separator";
 
 function LivePrice({ symbol }: { symbol: Sym }) {
-  return <span>LTP {inr(useQuote(symbol).ltp)}</span>;
+  return <span className="font-medium tabular-nums text-foreground" data-testid="alert-ltp">{inr(useQuote(symbol).ltp)}</span>;
 }
 
 export function Alerts() {
@@ -25,30 +33,64 @@ export function Alerts() {
     setTarget(""); setError("");
   };
   const group = (title: string, items: Alert[]) => (
-    <>
-      <h2>{title}</h2>
-      {!items.length && <p className="empty">None yet.</p>}
-      {items.map((a) => (
-        <p className="bar" key={a.id}>{a.symbol} {a.dir} {inr(a.target)}
-          {a.triggeredAt && <span>at {new Date(a.triggeredAt).toLocaleString("en-IN")}</span>}
-          <button onClick={() => update((s) => ({ ...s, alerts: s.alerts.filter((x) => x.id !== a.id) }))}>Delete alert</button>
-        </p>
-      ))}
-    </>
+    <div className="space-y-2">
+      <h3 className="flex items-center gap-2 text-sm font-medium">{title}<Badge variant="secondary" className="tabular-nums">{items.length}</Badge></h3>
+      {!items.length && <p className="text-sm text-muted-foreground">None yet.</p>}
+      <ul className="divide-y rounded-lg border empty:hidden">
+        {items.map((a) => (
+          <li key={a.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-sm">
+            {a.dir === "above" ? <ArrowUp className="size-4 text-up" /> : <ArrowDown className="size-4 text-down" />}
+            <span className="font-semibold">{a.symbol}</span>
+            <span className="text-muted-foreground">{a.dir}</span>
+            <span className="font-medium tabular-nums">{inr(a.target)}</span>
+            {a.triggeredAt && <span className="text-xs text-muted-foreground">at {new Date(a.triggeredAt).toLocaleString("en-IN")}</span>}
+            <Button variant="ghost" size="icon" className="ml-auto size-7 text-muted-foreground hover:text-destructive" aria-label="Delete alert"
+              onClick={() => update((s) => ({ ...s, alerts: s.alerts.filter((x) => x.id !== a.id) }))}>
+              <Trash2 />
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 
   return (
-    <>
-      <form className="bar" onSubmit={save} noValidate>
-        <select aria-label="Stock" value={symbol} onChange={(e) => setSymbol(e.target.value as Sym)}>{SYMBOLS.map((s) => <option key={s}>{s}</option>)}</select>
-        <select aria-label="Direction" value={dir} onChange={(e) => setDir(e.target.value as Alert["dir"])}><option value="above">above</option><option value="below">below</option></select>
-        <input aria-label="Target price" inputMode="decimal" placeholder="Target price" value={target} onChange={(e) => setTarget(e.target.value)} />
-        <button>Create alert</button>
-        <LivePrice symbol={symbol} />
-      </form>
-      <p className="down" role="alert">{error}</p>
-      {group("Active alerts", alerts.filter((a) => !a.triggeredAt))}
-      {group("Triggered alerts", alerts.filter((a) => a.triggeredAt))}
-    </>
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2"><BellRing className="size-4" />Price alerts</CardTitle>
+        <CardDescription>Get notified the moment a stock crosses your target.</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-5">
+        <form className="space-y-2" onSubmit={save} noValidate>
+          <div className="flex flex-wrap items-end gap-2">
+            <div className="grid gap-1.5">
+              <Label htmlFor="alert-stock" className="text-xs">Stock</Label>
+              <Select value={symbol} onValueChange={(v) => setSymbol(v as Sym)}>
+                <SelectTrigger id="alert-stock" className="w-36"><SelectValue /></SelectTrigger>
+                <SelectContent>{SYMBOLS.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent>
+              </Select>
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="alert-dir" className="text-xs">Direction</Label>
+              <Select value={dir} onValueChange={(v) => setDir(v as Alert["dir"])}>
+                <SelectTrigger id="alert-dir" className="w-28"><SelectValue /></SelectTrigger>
+                <SelectContent><SelectItem value="above">above</SelectItem><SelectItem value="below">below</SelectItem></SelectContent>
+              </Select>
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="alert-target" className="text-xs">Target price (₹)</Label>
+              <Input id="alert-target" inputMode="decimal" placeholder="0.00" value={target} className="w-36"
+                aria-invalid={!!error} onChange={(e) => setTarget(e.target.value)} />
+            </div>
+            <Button><BellPlus />Create alert</Button>
+          </div>
+          <p className="text-xs text-muted-foreground">{symbol} LTP <LivePrice symbol={symbol} /></p>
+          <p className="min-h-5 text-sm text-destructive" role="alert">{error}</p>
+        </form>
+        <Separator />
+        {group("Active alerts", alerts.filter((a) => !a.triggeredAt))}
+        {group("Triggered alerts", alerts.filter((a) => a.triggeredAt))}
+      </CardContent>
+    </Card>
   );
 }
